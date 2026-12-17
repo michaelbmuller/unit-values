@@ -2,8 +2,10 @@
 
 namespace UnitValues;
 
+use UnitValues\Exceptions\AmbiguousUnitException;
 use UnitValues\Exceptions\InvalidValueException;
 use UnitValues\Exceptions\UnitTypeMismatchException;
+use UnitValues\Exceptions\UnknownUnitException;
 
 /**
  * A value with its measurement unit and unit type.
@@ -16,18 +18,25 @@ use UnitValues\Exceptions\UnitTypeMismatchException;
  */
 final readonly class UnitValue implements \JsonSerializable, \Stringable
 {
+    public float $value;
+
     public string $unit;
 
     public UnitType $type;
 
     /**
      * @throws InvalidValueException when the value is NaN or infinite
+     * @throws UnknownUnitException when no unit has the symbol
+     * @throws UnitTypeMismatchException when the unit is not of the given type
+     * @throws AmbiguousUnitException when the symbol belongs to several types and none is given
      */
-    public function __construct(public float $value, string|MeasurementUnit $unit, ?UnitType $type = null)
+    public function __construct(float $value, string|MeasurementUnit $unit, ?UnitType $type = null)
     {
         if (! is_finite($value)) {
             throw new InvalidValueException('Expected a finite value, got '.var_export($value, true).'.');
         }
+
+        $this->value = $value + 0.0;
 
         $definition = Units::find($unit, $type);
         $this->unit = $definition->symbol;
@@ -83,10 +92,18 @@ final readonly class UnitValue implements \JsonSerializable, \Stringable
 
     /**
      * The value in the standard metric unit of its type, as used by IAPWS-IF97.
+     *
+     * @throws InvalidValueException when the converted value overflows
      */
     public function toStandard(): float
     {
-        return $this->definition()->toStandard($this->value);
+        $standard = $this->definition()->toStandard($this->value);
+
+        if (! is_finite($standard)) {
+            throw new InvalidValueException("{$this->format()} is too large to convert to {$this->type->standardUnit()}.");
+        }
+
+        return $standard;
     }
 
     /**

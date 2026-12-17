@@ -23,8 +23,8 @@ use UnitValues\UnitType;
 use UnitValues\UnitValue;
 
 $pressure = new UnitValue(150.0, 'psig');          // the unit type is inferred: Pressure
-$pressure->toStandard();                            // 1.135538... (MPa)
-$pressure->to('bar');                               // 11.355 bar
+$pressure->toStandard();                            // ≈ 1.135539 (MPa)
+$pressure->to('bar');                               // ≈ 11.355 bar
 
 // Specific entropy and specific heat capacity share units, so give the type...
 $entropy = new UnitValue(1.6, 'Btu/(lb·°F)', UnitType::SpecificEntropy);
@@ -35,7 +35,7 @@ $pressure = new UnitValue(150.0, PressureUnit::PsiGauge);
 $pressure->to(PressureUnit::Bar);
 $pressure->measurementUnit();                       // PressureUnit::PsiGauge
 
-UnitValue::fromStandard(373.15, UnitType::Temperature, '°F');   // 212 °F
+UnitValue::fromStandard(373.15, UnitType::Temperature, '°F');   // ≈ 212 °F
 UnitSystem::usCustomary()->fromStandard(373.15, UnitType::Temperature);
 
 json_encode($entropy, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -45,14 +45,14 @@ UnitValue::fromArray(['value' => '25', 'unit' => 'degC']);
 
 A `UnitValue` holds the entered value, the unit's canonical symbol, and its `UnitType`. Unit
 symbols are matched ignoring spaces, parentheses, and the separators `· * . -`, so `kJ/kg K`
-and `kJ/(kg*K)` both mean `kJ/(kg·K)`, `m3/kg` means `m³/kg`, and case is ignored when that is
-unambiguous (`kpa`, `PSIA`). Case is not ignored for the milli and mega prefixes in a mixed-case
-symbol: `mPa` (millipascal) and `Mbar` (megabar) are unknown units, not MPa and mbar, while
-`mpa` and `MBAR` still match.
+and `kJ/(kg*K)` both mean `kJ/(kg·K)`, and `m3/kg` means `m³/kg`. Matching is case-sensitive, as
+SI unit symbols are: `mPa` (millipascal) is not `MPa`, and `kpa` or `PSIA` are unknown units. The
+exception message names a supported unit that differs only in case, without using it. An empty
+or blank unit, or `-`, means a fraction.
 
-Values must be finite numbers. `UnitValue::fromArray()` accepts untrusted input, such as decoded
-JSON or a form, and checks that it has a numeric `value`, a `unit` symbol, and, if given, a valid
-`type`.
+Values must be finite numbers, and a conversion that overflows throws. `UnitValue::fromArray()`
+accepts untrusted input, such as decoded JSON or a form, and checks that it has a numeric `value`,
+a `unit` symbol, and, if given, a valid `type`.
 
 Every exception extends `UnitValues\Exceptions\UnitException`, itself an
 `\InvalidArgumentException`:
@@ -100,7 +100,7 @@ $units = UnitSystem::custom(
 );
 
 $units = UnitSystem::metric()->withUnits(PressureUnit::PsiGauge, TemperatureUnit::Fahrenheit);
-$units->fromStandard(373.15, UnitType::Temperature);   // 212 °F
+$units->fromStandard(373.15, UnitType::Temperature);   // ≈ 212 °F
 ```
 
 ## Public API

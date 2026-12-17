@@ -7,14 +7,16 @@ use UnitValues\Exceptions\UnitTypeMismatchException;
 use UnitValues\Exceptions\UnknownUnitException;
 
 /**
- * The registry of supported units.
+ * The registry of supported units. Conversion factors are exact by definition or taken from
+ * NIST Special Publication 811 (2008), Appendix B.
  *
  * Unit symbols are matched ignoring spaces, parentheses, and the separators · * . - so that
- * "kJ/(kg·K)", "kJ/kg K", and "kJ/kg-K" are the same unit; "3" or "^3" after a letter means "³".
- * When the exact case matches nothing, a case-insensitive match is used if it is unique, except
- * where a symbol in mixed case writes m in the opposite case to the unit: m and M are the milli
- * and mega prefixes, so "mPa" (millipascal) and "Mbar" (megabar) are unknown units rather than
- * MPa and mbar, while "mpa" and "MBAR", which carry no case information, still match.
+ * "kJ/(kg·K)", "kJ/kg K", and "kJ/kg-K" are the same unit; "3" or "^3" after a letter means "³",
+ * "2" or "^2" means "²", and "º" means "°". An empty or blank symbol, or "-", means a fraction;
+ * other symbols made only of separators, and symbols that are not valid UTF-8, are unknown.
+ * Matching is case-sensitive, as SI unit symbols are: "mPa" is not "MPa" and "kn" is not "kN".
+ * An unknown symbol that differs from a unit only in case is suggested in the exception message,
+ * but never matched.
  */
 final class Units
 {
@@ -35,6 +37,9 @@ final class Units
 
     /** Pound in kilograms. */
     private const float POUND = 0.45359237;
+
+    /** Conventional millimeter of mercury in megapascals. */
+    private const float MILLIMETER_OF_MERCURY = 1.33322387415e-4;
 
     /** US gallon in cubic meters. */
     private const float US_GALLON = 0.003785411784;
@@ -59,8 +64,8 @@ final class Units
             ['psig', 'pound-force per square inch gauge', self::PSI, self::STANDARD_ATMOSPHERE / self::PSI, []],
             ['kgf/cm²', 'kilogram-force per square centimeter', 0.0980665, 0.0, ['at']],
             ['Torr', 'torr', self::STANDARD_ATMOSPHERE / 760.0, 0.0, []],
-            ['mmHg', 'millimeter of mercury', 1.33322387415e-4, 0.0, []],
-            ['inHg', 'inch of mercury', 3.386389e-3, 0.0, []],
+            ['mmHg', 'millimeter of mercury', self::MILLIMETER_OF_MERCURY, 0.0, []],
+            ['inHg', 'inch of mercury', self::MILLIMETER_OF_MERCURY * 25.4, 0.0, []],
         ],
         'temperature' => [
             ['K', 'kelvin', 1.0, 0.0, []],
@@ -113,7 +118,7 @@ final class Units
             ['kn', 'knot', 1852.0 / 3600.0, 0.0, ['kt']],
         ],
         'fraction' => [
-            ['fraction', 'fraction', 1.0, 0.0, ['', '-']],
+            ['fraction', 'fraction', 1.0, 0.0, []],
             ['%', 'percent', 0.01, 0.0, ['percent']],
         ],
     ];
@@ -121,7 +126,7 @@ final class Units
     /** @var array<string, list<Unit>>|null units by normalized symbol */
     private static ?array $bySymbol = null;
 
-    /** @var array<string, list<Unit>>|null units by lowercase normalized symbol */
+    /** @var array<string, list<Unit>>|null units by lowercase normalized symbol, for suggestions */
     private static ?array $byLowercaseSymbol = null;
 
     /**
@@ -141,7 +146,10 @@ final class Units
         $candidates = self::candidates($symbol);
 
         if ($candidates === []) {
-            throw new UnknownUnitException("Unknown unit \"{$symbol}\".");
+            $variants = self::caseVariants($symbol);
+            $hint = $variants === [] ? '' : ' Unit symbols are case-sensitive; the supported unit '.implode(' and ', array_map(self::quote(...), $variants)).' differs only in case.';
+
+            throw new UnknownUnitException('Unknown unit '.self::quote($symbol).'.'.$hint);
         }
 
         if ($type !== null) {
@@ -153,13 +161,13 @@ final class Units
 
             $types = implode(', ', array_map(fn (Unit $unit): string => strtolower($unit->type->label()), $candidates));
 
-            throw new UnitTypeMismatchException("\"{$symbol}\" is a unit of {$types}, not ".strtolower($type->label()).'.');
+            throw new UnitTypeMismatchException(self::quote($symbol)." is a unit of {$types}, not ".strtolower($type->label()).'.');
         }
 
         if (count($candidates) > 1) {
             $types = implode(', ', array_map(fn (Unit $unit): string => strtolower($unit->type->label()), $candidates));
 
-            throw new AmbiguousUnitException("\"{$symbol}\" is a unit of several types ({$types}); give the unit type.");
+            throw new AmbiguousUnitException(self::quote($symbol)." is a unit of several types ({$types}); give the unit type.");
         }
 
         return $candidates[0];
@@ -191,47 +199,43 @@ final class Units
      */
     private static function candidates(string $symbol): array
     {
+        if (preg_match('//u', $symbol) !== 1) {
+            return [];
+        }
+
+        if (in_array(trim($symbol), ['', '-'], true)) {
+            return [self::find(UnitType::Fraction->standardUnit(), UnitType::Fraction)];
+        }
+
         self::buildIndex();
         $key = self::normalize($symbol);
+
+        if ($key === '') {
+            return [];
+        }
 
         if (isset(self::$bySymbol[$key])) {
             return self::$bySymbol[$key];
         }
 
-        $matches = self::$byLowercaseSymbol[strtolower($key)] ?? [];
-        $symbols = array_unique(array_map(fn (Unit $unit): string => $unit->symbol, $matches));
-
-        if (count($symbols) !== 1 || self::flipsPrefixCase($key, $matches[0])) {
-            return [];
-        }
-
-        return $matches;
+        return [];
     }
 
     /**
-     * Whether a mixed-case symbol writes m where the unit has M, or M where it has m.
+     * The canonical symbols of units written like the given symbol apart from case.
+     *
+     * @return list<string>
      */
-    private static function flipsPrefixCase(string $key, Unit $unit): bool
+    private static function caseVariants(string $symbol): array
     {
-        if ($key === strtolower($key) || $key === strtoupper($key)) {
-            return false;
+        if (preg_match('//u', $symbol) !== 1) {
+            return [];
         }
 
-        foreach ([$unit->symbol, ...$unit->aliases] as $form) {
-            $form = self::normalize($form);
+        self::buildIndex();
+        $matches = self::$byLowercaseSymbol[strtolower(self::normalize($symbol))] ?? [];
 
-            if (strtolower($form) !== strtolower($key)) {
-                continue;
-            }
-
-            for ($i = 0; $i < strlen($key); $i++) {
-                if ($key[$i] !== $form[$i] && strtolower($key[$i]) === 'm') {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        return array_values(array_unique(array_map(fn (Unit $unit): string => $unit->symbol, $matches)));
     }
 
     private static function buildIndex(): void
@@ -251,6 +255,18 @@ final class Units
                 self::$byLowercaseSymbol[strtolower($key)][] = $unit;
             }
         }
+    }
+
+    /**
+     * The symbol in quotes for a message, with invalid UTF-8 replaced and long input shortened.
+     */
+    private static function quote(string $symbol): string
+    {
+        if (strlen($symbol) > 40) {
+            $symbol = substr($symbol, 0, 40).'…';
+        }
+
+        return (string) json_encode($symbol, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     }
 
     private static function normalize(string $symbol): string

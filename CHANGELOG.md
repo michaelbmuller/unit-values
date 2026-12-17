@@ -14,8 +14,8 @@ First release.
   units of IAPWS-IF97 (MPa, K, m³/kg, kg/m³, kJ/kg, kJ/(kg·K), m/s, and fraction).
 - Units of pressure, temperature, specific volume, density, specific energy, specific entropy,
   specific heat capacity, speed, and fraction, each with an enum in `UnitValues\Enums`.
-- Unit symbols matched ignoring spaces, parentheses, separators, and, where unambiguous, case,
-  without confusing the milli and mega prefixes in mixed-case symbols.
+- Unit symbols matched case-sensitively, as SI symbols are, ignoring spaces, parentheses, and
+  separators.
 - `UnitSystem`, with standard, metric, and US customary presets and custom systems.
 - JSON serialization, and `UnitValue::fromArray()`, which validates untrusted input.
 - `UnknownUnitException`, `AmbiguousUnitException`, `UnitTypeMismatchException`, and

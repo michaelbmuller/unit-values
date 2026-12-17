@@ -31,6 +31,7 @@ class UnitValueTest extends TestCase
             'psig at zero is one atmosphere' => [0.0, 'psig', null, 0.101325],
             'barg' => [1.0, 'barg', null, 0.201325],
             'torr' => [760.0, 'Torr', null, 0.101325],
+            'inch of mercury is 25.4 millimeters of mercury' => [1.0, 'inHg', null, 25.4 * 1.33322387415e-4],
             'celsius' => [100.0, '°C', null, 373.15],
             'fahrenheit' => [212.0, '°F', null, 373.15],
             'fahrenheit below zero' => [-40.0, '°F', null, 233.15],
@@ -88,14 +89,10 @@ class UnitValueTest extends TestCase
             'hyphen separator' => ['Btu/lb-F', UnitType::SpecificEntropy, 'Btu/(lb·°F)'],
             'deg prefix' => ['degF', null, '°F'],
             'bare letter' => ['C', null, '°C'],
-            'lowercase' => ['kpa', null, 'kPa'],
-            'uppercase' => ['PSIA', null, 'psia'],
             'psi alias' => ['psi', null, 'psia'],
             'empty fraction' => ['', null, 'fraction'],
-            'all-lowercase mega prefix' => ['mpa', null, 'MPa'],
-            'all-uppercase milli prefix' => ['MBAR', null, 'mbar'],
-            'mixed case with the prefix in its own case' => ['Mpa', null, 'MPa'],
-            'uppercase alias' => ['PSI', null, 'psia'],
+            'blank fraction' => ['  ', null, 'fraction'],
+            'dash fraction' => ['-', null, 'fraction'],
         ];
     }
 
@@ -167,26 +164,38 @@ class UnitValueTest extends TestCase
     }
 
     /**
-     * Mixed-case symbols that write m in the opposite case to a unit name another unit:
-     * millipascal, megabar, and millijoule per kilogram are not MPa, mbar, and MJ/kg.
+     * Symbols that differ from a unit only in case, several of them other real units: millipascal,
+     * megabar, millijoule per kilogram, nutrition Calorie per gram, and kilonewton.
      *
      * @return array<string, array{string}>
      */
-    public static function flippedPrefixes(): array
+    public static function wrongCase(): array
     {
         return [
+            'lowercase kilopascal' => ['kpa'],
+            'uppercase psia' => ['PSIA'],
             'millipascal' => ['mPa'],
             'megabar' => ['Mbar'],
             'millijoule per kilogram' => ['mJ/kg'],
+            'nutrition Calorie per gram' => ['Cal/g'],
+            'kilonewton' => ['kN'],
+            'lowercase kelvin' => ['k'],
         ];
     }
 
-    #[DataProvider('flippedPrefixes')]
-    public function test_it_does_not_confuse_the_milli_and_mega_prefixes(string $unit): void
+    #[DataProvider('wrongCase')]
+    public function test_unit_symbols_are_case_sensitive(string $unit): void
     {
         $this->expectException(UnknownUnitException::class);
 
         new UnitValue(1.0, $unit);
+    }
+
+    public function test_it_suggests_a_unit_that_differs_only_in_case(): void
+    {
+        $this->expectExceptionMessage('Unknown unit "kpa". Unit symbols are case-sensitive; the supported unit "kPa" differs only in case.');
+
+        new UnitValue(1.0, 'kpa');
     }
 
     /**
@@ -249,5 +258,64 @@ class UnitValueTest extends TestCase
                 $this->assertInstanceOf(\InvalidArgumentException::class, $exception);
             }
         }
+    }
+
+    /**
+     * Symbols that must not fall back to the fraction unit: Latin-1 degree and cube signs, other
+     * invalid UTF-8, and symbols made only of separators.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function symbolsThatAreNotFractions(): array
+    {
+        return [
+            'Latin-1 degree sign' => ["\xB0C"],
+            'Latin-1 cube sign' => ["m\xB3/kg"],
+            'invalid byte' => ["\xFF"],
+            'full stop' => ['.'],
+            'asterisk' => ['*'],
+            'parentheses' => ['()'],
+            'double dash' => ['--'],
+        ];
+    }
+
+    #[DataProvider('symbolsThatAreNotFractions')]
+    public function test_it_rejects_invalid_and_separator_only_symbols(string $unit): void
+    {
+        $this->expectException(UnknownUnitException::class);
+
+        new UnitValue(212.0, $unit);
+    }
+
+    public function test_messages_replace_invalid_utf8_and_shorten_long_symbols(): void
+    {
+        foreach (["\xB0F", str_repeat('x', 10000)] as $unit) {
+            try {
+                new UnitValue(1.0, $unit);
+                $this->fail('Expected an exception.');
+            } catch (UnknownUnitException $exception) {
+                $this->assertSame(1, preg_match('//u', $exception->getMessage()));
+                $this->assertLessThan(100, strlen($exception->getMessage()));
+            }
+        }
+    }
+
+    public function test_it_rejects_conversions_that_overflow(): void
+    {
+        $this->expectException(InvalidValueException::class);
+
+        (new UnitValue(1e308, 'GPa'))->toStandard();
+    }
+
+    public function test_it_stores_negative_zero_as_zero(): void
+    {
+        $this->assertSame('0 MPa', (string) new UnitValue(-0.0, 'MPa'));
+    }
+
+    public function test_a_unit_needs_a_usable_factor(): void
+    {
+        $this->expectException(InvalidValueException::class);
+
+        new Unit(UnitType::Pressure, 'x', 'x', 0.0);
     }
 }
