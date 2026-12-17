@@ -15,7 +15,7 @@ use UnitValues\Exceptions\UnitTypeMismatchException;
 use UnitValues\Exceptions\UnknownUnitException;
 
 /**
- * The kinds of quantity a unit can measure, covering every IAPWS-IF97 input and result.
+ * The kinds of quantity a unit can measure.
  *
  * Specific entropy and specific heat capacity share their units, so values in those units
  * need an explicit unit type.
@@ -33,7 +33,7 @@ enum UnitType: string
     case Fraction = 'fraction';
 
     /**
-     * The standard metric unit, the one IAPWS-IF97 calculates in.
+     * The standard metric unit, the one values are converted to and from.
      */
     public function standardUnit(): string
     {

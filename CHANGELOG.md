@@ -6,6 +6,12 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The package description and documentation no longer tie the package to one steam-properties
+  library; the units suit any engineering calculation. The units and their conversions are
+  unchanged.
+
 ## [0.1.1] - 2026-12-16
 
 ### Changed

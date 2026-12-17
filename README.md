@@ -5,8 +5,8 @@
 [![PHP version](https://img.shields.io/packagist/dependency-v/michaelbmuller/unit-values/php)](https://packagist.org/packages/michaelbmuller/unit-values)
 [![License](https://img.shields.io/packagist/l/michaelbmuller/unit-values)](LICENSE)
 
-Values with measurement units for PHP, converted to and from the standard metric units used by
-[IAPWS-IF97](https://github.com/michaelbmuller/iapws-if97). No dependencies.
+Values with measurement units for PHP engineering calculations, converted to and from a standard
+metric unit for each type, such as MPa, K, and kJ/kg. No dependencies.
 
 ```bash
 composer require michaelbmuller/unit-values

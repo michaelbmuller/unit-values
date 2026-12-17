@@ -26,7 +26,7 @@ final readonly class UnitSystem
     private function __construct(private array $units) {}
 
     /**
-     * The standard metric units of IAPWS-IF97: MPa, K, m³/kg, kg/m³, kJ/kg, kJ/(kg·K), m/s.
+     * The standard metric units: MPa, K, m³/kg, kg/m³, kJ/kg, kJ/(kg·K), m/s, and fraction.
      */
     public static function standard(): self
     {

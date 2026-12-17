@@ -100,7 +100,7 @@ final readonly class UnitValue implements \JsonSerializable, \Stringable
     }
 
     /**
-     * The value in the standard metric unit of its type, as used by IAPWS-IF97.
+     * The value in the standard metric unit of its type.
      *
      * @throws InvalidValueException when the converted value overflows
      */

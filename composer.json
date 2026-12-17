@@ -2,15 +2,12 @@
     "name": "michaelbmuller/unit-values",
     "type": "library",
     "license": "MIT",
-    "description": "Values with measurement units, converted to and from the standard metric units of IAPWS-IF97",
+    "description": "Values with measurement units for engineering calculations, converted to and from standard metric units",
     "keywords": [
         "units",
         "unit conversion",
         "measurement",
         "engineering",
-        "iapws",
-        "iapws-if97",
-        "steam",
         "thermodynamics"
     ],
     "homepage": "https://github.com/michaelbmuller/unit-values",
