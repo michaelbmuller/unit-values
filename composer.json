@@ -1,0 +1,55 @@
+{
+    "name": "michaelbmuller/unit-values",
+    "type": "library",
+    "license": "MIT",
+    "description": "Values with measurement units, converted to and from the standard metric units of IAPWS-IF97",
+    "keywords": [
+        "units",
+        "unit conversion",
+        "measurement",
+        "engineering",
+        "iapws",
+        "iapws-if97",
+        "steam",
+        "thermodynamics"
+    ],
+    "homepage": "https://github.com/michaelbmuller/unit-values",
+    "authors": [
+        {
+            "name": "Michael B Muller"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/michaelbmuller/unit-values/issues",
+        "source": "https://github.com/michaelbmuller/unit-values",
+        "security": "https://github.com/michaelbmuller/unit-values/security/policy"
+    },
+    "require": {
+        "php": "^8.3"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.33",
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^12.5 || ^13.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "UnitValues\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "UnitValues\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "analyse": "phpstan analyse",
+        "format": "pint"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

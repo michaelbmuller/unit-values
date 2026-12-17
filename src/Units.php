@@ -1,0 +1,274 @@
+<?php
+
+namespace UnitValues;
+
+use UnitValues\Exceptions\AmbiguousUnitException;
+use UnitValues\Exceptions\UnitTypeMismatchException;
+use UnitValues\Exceptions\UnknownUnitException;
+
+/**
+ * The registry of supported units.
+ *
+ * Unit symbols are matched ignoring spaces, parentheses, and the separators · * . - so that
+ * "kJ/(kg·K)", "kJ/kg K", and "kJ/kg-K" are the same unit; "3" or "^3" after a letter means "³".
+ * When the exact case matches nothing, a case-insensitive match is used if it is unique, except
+ * where a symbol in mixed case writes m in the opposite case to the unit: m and M are the milli
+ * and mega prefixes, so "mPa" (millipascal) and "Mbar" (megabar) are unknown units rather than
+ * MPa and mbar, while "mpa" and "MBAR", which carry no case information, still match.
+ */
+final class Units
+{
+    /** Pounds-force per square inch in megapascals. */
+    private const float PSI = 0.006894757293168361;
+
+    /** Standard atmosphere in megapascals, the reference for gauge pressures. */
+    private const float STANDARD_ATMOSPHERE = 0.101325;
+
+    /** British thermal unit (International Table) per pound in kJ/kg. */
+    private const float BTU_PER_POUND = 2.326;
+
+    /** International Table calorie in joules. */
+    private const float CALORIE = 4.1868;
+
+    /** Cubic foot in cubic meters. */
+    private const float CUBIC_FOOT = 0.028316846592;
+
+    /** Pound in kilograms. */
+    private const float POUND = 0.45359237;
+
+    /** US gallon in cubic meters. */
+    private const float US_GALLON = 0.003785411784;
+
+    /**
+     * Units by type: [symbol, name, factor, offset, aliases], where standard = (value + offset) × factor.
+     *
+     * @var array<string, list<array{string, string, float, float, list<string>}>>
+     */
+    private const array DEFINITIONS = [
+        'pressure' => [
+            ['MPa', 'megapascal', 1.0, 0.0, []],
+            ['Pa', 'pascal', 1e-6, 0.0, []],
+            ['hPa', 'hectopascal', 1e-4, 0.0, []],
+            ['kPa', 'kilopascal', 1e-3, 0.0, []],
+            ['GPa', 'gigapascal', 1e3, 0.0, []],
+            ['bar', 'bar', 0.1, 0.0, ['bara']],
+            ['mbar', 'millibar', 1e-4, 0.0, []],
+            ['barg', 'bar gauge', 0.1, self::STANDARD_ATMOSPHERE / 0.1, []],
+            ['atm', 'standard atmosphere', self::STANDARD_ATMOSPHERE, 0.0, []],
+            ['psia', 'pound-force per square inch absolute', self::PSI, 0.0, ['psi', 'lbf/in²']],
+            ['psig', 'pound-force per square inch gauge', self::PSI, self::STANDARD_ATMOSPHERE / self::PSI, []],
+            ['kgf/cm²', 'kilogram-force per square centimeter', 0.0980665, 0.0, ['at']],
+            ['Torr', 'torr', self::STANDARD_ATMOSPHERE / 760.0, 0.0, []],
+            ['mmHg', 'millimeter of mercury', 1.33322387415e-4, 0.0, []],
+            ['inHg', 'inch of mercury', 3.386389e-3, 0.0, []],
+        ],
+        'temperature' => [
+            ['K', 'kelvin', 1.0, 0.0, []],
+            ['°C', 'degree Celsius', 1.0, 273.15, ['C', 'degC', '℃']],
+            ['°F', 'degree Fahrenheit', 5.0 / 9.0, 459.67, ['F', 'degF', '℉']],
+            ['°R', 'degree Rankine', 5.0 / 9.0, 0.0, ['R', 'degR']],
+        ],
+        'specific_volume' => [
+            ['m³/kg', 'cubic meter per kilogram', 1.0, 0.0, []],
+            ['L/kg', 'liter per kilogram', 1e-3, 0.0, ['dm³/kg']],
+            ['cm³/g', 'cubic centimeter per gram', 1e-3, 0.0, ['mL/g']],
+            ['ft³/lb', 'cubic foot per pound', self::CUBIC_FOOT / self::POUND, 0.0, []],
+        ],
+        'density' => [
+            ['kg/m³', 'kilogram per cubic meter', 1.0, 0.0, []],
+            ['g/cm³', 'gram per cubic centimeter', 1e3, 0.0, ['g/mL']],
+            ['g/L', 'gram per liter', 1.0, 0.0, []],
+            ['kg/L', 'kilogram per liter', 1e3, 0.0, ['kg/dm³']],
+            ['lb/ft³', 'pound per cubic foot', self::POUND / self::CUBIC_FOOT, 0.0, []],
+            ['lb/gal', 'pound per US gallon', self::POUND / self::US_GALLON, 0.0, []],
+        ],
+        'specific_energy' => [
+            ['kJ/kg', 'kilojoule per kilogram', 1.0, 0.0, []],
+            ['J/kg', 'joule per kilogram', 1e-3, 0.0, []],
+            ['MJ/kg', 'megajoule per kilogram', 1e3, 0.0, []],
+            ['Btu/lb', 'British thermal unit per pound', self::BTU_PER_POUND, 0.0, []],
+            ['kcal/kg', 'kilocalorie per kilogram', self::CALORIE, 0.0, []],
+            ['cal/g', 'calorie per gram', self::CALORIE, 0.0, []],
+            ['kWh/kg', 'kilowatt hour per kilogram', 3600.0, 0.0, []],
+        ],
+        'specific_entropy' => [
+            ['kJ/(kg·K)', 'kilojoule per kilogram kelvin', 1.0, 0.0, ['kJ/(kg·°C)']],
+            ['J/(kg·K)', 'joule per kilogram kelvin', 1e-3, 0.0, ['J/(kg·°C)']],
+            ['Btu/(lb·°F)', 'British thermal unit per pound degree Fahrenheit', self::CALORIE, 0.0, ['Btu/(lb·°R)', 'Btu/(lb·F)', 'Btu/(lb·R)']],
+            ['kcal/(kg·K)', 'kilocalorie per kilogram kelvin', self::CALORIE, 0.0, ['kcal/(kg·°C)']],
+            ['cal/(g·K)', 'calorie per gram kelvin', self::CALORIE, 0.0, ['cal/(g·°C)']],
+        ],
+        'specific_heat_capacity' => [
+            ['kJ/(kg·K)', 'kilojoule per kilogram kelvin', 1.0, 0.0, ['kJ/(kg·°C)']],
+            ['J/(kg·K)', 'joule per kilogram kelvin', 1e-3, 0.0, ['J/(kg·°C)']],
+            ['Btu/(lb·°F)', 'British thermal unit per pound degree Fahrenheit', self::CALORIE, 0.0, ['Btu/(lb·°R)', 'Btu/(lb·F)', 'Btu/(lb·R)']],
+            ['kcal/(kg·K)', 'kilocalorie per kilogram kelvin', self::CALORIE, 0.0, ['kcal/(kg·°C)']],
+            ['cal/(g·K)', 'calorie per gram kelvin', self::CALORIE, 0.0, ['cal/(g·°C)']],
+        ],
+        'speed' => [
+            ['m/s', 'meter per second', 1.0, 0.0, []],
+            ['km/h', 'kilometer per hour', 1.0 / 3.6, 0.0, ['kph']],
+            ['ft/s', 'foot per second', 0.3048, 0.0, ['fps']],
+            ['mph', 'mile per hour', 0.44704, 0.0, []],
+            ['kn', 'knot', 1852.0 / 3600.0, 0.0, ['kt']],
+        ],
+        'fraction' => [
+            ['fraction', 'fraction', 1.0, 0.0, ['', '-']],
+            ['%', 'percent', 0.01, 0.0, ['percent']],
+        ],
+    ];
+
+    /** @var array<string, list<Unit>>|null units by normalized symbol */
+    private static ?array $bySymbol = null;
+
+    /** @var array<string, list<Unit>>|null units by lowercase normalized symbol */
+    private static ?array $byLowercaseSymbol = null;
+
+    /**
+     * Find a unit by symbol or enum case, within a unit type when given.
+     *
+     * @throws UnknownUnitException when no unit has the symbol
+     * @throws UnitTypeMismatchException when the symbol is not a unit of the given type
+     * @throws AmbiguousUnitException when the symbol belongs to several types and none is given
+     */
+    public static function find(string|MeasurementUnit $symbol, ?UnitType $type = null): Unit
+    {
+        if ($symbol instanceof MeasurementUnit) {
+            $type ??= $symbol->type();
+            $symbol = $symbol->symbol();
+        }
+
+        $candidates = self::candidates($symbol);
+
+        if ($candidates === []) {
+            throw new UnknownUnitException("Unknown unit \"{$symbol}\".");
+        }
+
+        if ($type !== null) {
+            foreach ($candidates as $unit) {
+                if ($unit->type === $type) {
+                    return $unit;
+                }
+            }
+
+            $types = implode(', ', array_map(fn (Unit $unit): string => strtolower($unit->type->label()), $candidates));
+
+            throw new UnitTypeMismatchException("\"{$symbol}\" is a unit of {$types}, not ".strtolower($type->label()).'.');
+        }
+
+        if (count($candidates) > 1) {
+            $types = implode(', ', array_map(fn (Unit $unit): string => strtolower($unit->type->label()), $candidates));
+
+            throw new AmbiguousUnitException("\"{$symbol}\" is a unit of several types ({$types}); give the unit type.");
+        }
+
+        return $candidates[0];
+    }
+
+    /**
+     * @return list<Unit>
+     */
+    public static function forType(UnitType $type): array
+    {
+        return array_map(
+            fn (array $definition): Unit => self::unit($type, $definition),
+            self::DEFINITIONS[$type->value],
+        );
+    }
+
+    /**
+     * Every supported unit.
+     *
+     * @return list<Unit>
+     */
+    public static function all(): array
+    {
+        return array_merge(...array_map(self::forType(...), UnitType::cases()));
+    }
+
+    /**
+     * @return list<Unit>
+     */
+    private static function candidates(string $symbol): array
+    {
+        self::buildIndex();
+        $key = self::normalize($symbol);
+
+        if (isset(self::$bySymbol[$key])) {
+            return self::$bySymbol[$key];
+        }
+
+        $matches = self::$byLowercaseSymbol[strtolower($key)] ?? [];
+        $symbols = array_unique(array_map(fn (Unit $unit): string => $unit->symbol, $matches));
+
+        if (count($symbols) !== 1 || self::flipsPrefixCase($key, $matches[0])) {
+            return [];
+        }
+
+        return $matches;
+    }
+
+    /**
+     * Whether a mixed-case symbol writes m where the unit has M, or M where it has m.
+     */
+    private static function flipsPrefixCase(string $key, Unit $unit): bool
+    {
+        if ($key === strtolower($key) || $key === strtoupper($key)) {
+            return false;
+        }
+
+        foreach ([$unit->symbol, ...$unit->aliases] as $form) {
+            $form = self::normalize($form);
+
+            if (strtolower($form) !== strtolower($key)) {
+                continue;
+            }
+
+            for ($i = 0; $i < strlen($key); $i++) {
+                if ($key[$i] !== $form[$i] && strtolower($key[$i]) === 'm') {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static function buildIndex(): void
+    {
+        if (self::$bySymbol !== null) {
+            return;
+        }
+
+        self::$bySymbol = [];
+        self::$byLowercaseSymbol = [];
+
+        foreach (self::all() as $unit) {
+            $keys = array_unique(array_map(self::normalize(...), [$unit->symbol, ...$unit->aliases]));
+
+            foreach ($keys as $key) {
+                self::$bySymbol[$key][] = $unit;
+                self::$byLowercaseSymbol[strtolower($key)][] = $unit;
+            }
+        }
+    }
+
+    private static function normalize(string $symbol): string
+    {
+        $symbol = str_replace(['^3', '^2', 'º'], ['³', '²', '°'], $symbol);
+        $symbol = (string) preg_replace('/(?<=[A-Za-z])3/', '³', $symbol);
+        $symbol = (string) preg_replace('/(?<=[A-Za-z])2(?![A-Za-z])/', '²', $symbol);
+
+        return (string) preg_replace('/[\s()·*.\-⋅•]/u', '', $symbol);
+    }
+
+    /**
+     * @param  array{string, string, float, float, list<string>}  $definition
+     */
+    private static function unit(UnitType $type, array $definition): Unit
+    {
+        [$symbol, $name, $factor, $offset, $aliases] = $definition;
+
+        return new Unit($type, $symbol, $name, $factor, $offset, $aliases);
+    }
+}

@@ -1,0 +1,41 @@
+name: Bug report
+description: An incorrect conversion, an unexpected exception, or another problem
+labels: [bug]
+body:
+  - type: textarea
+    id: code
+    attributes:
+      label: Code
+      description: The call that shows the problem.
+      render: php
+      placeholder: (new UnitValue(150.0, 'psig'))->to('bar');
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Result
+      description: The value returned, or the exception and its message.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+      description: The value you expected and its source, such as NIST SP 811 or another conversion table.
+    validations:
+      required: true
+  - type: input
+    id: package-version
+    attributes:
+      label: Package version
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: php-version
+    attributes:
+      label: PHP version
+      placeholder: "8.4"
+    validations:
+      required: true
