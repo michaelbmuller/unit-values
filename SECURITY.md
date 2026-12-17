@@ -2,7 +2,8 @@
 
 ## Supported versions
 
-Fixes are released for the latest major version only.
+Fixes are released for the latest minor version only while the package is below 1.0.0, and for
+the latest major version after that.
 
 ## Reporting a problem
 

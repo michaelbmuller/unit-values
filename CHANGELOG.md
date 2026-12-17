@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-16
+
 First release.
 
 ### Added
@@ -20,3 +22,6 @@ First release.
 - JSON serialization, and `UnitValue::fromArray()`, which validates untrusted input.
 - `UnknownUnitException`, `AmbiguousUnitException`, `UnitTypeMismatchException`, and
   `InvalidValueException`, all extending `UnitException`.
+
+[Unreleased]: https://github.com/michaelbmuller/unit-values/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/michaelbmuller/unit-values/releases/tag/v0.1.0

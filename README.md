@@ -117,7 +117,8 @@ $units->fromStandard(373.15, UnitType::Temperature);   // ≈ 212 °F
 ## Public API
 
 `UnitValue`, `UnitType`, `UnitSystem`, `Unit`, `Units`, `MeasurementUnit`, the enums in
-`UnitValues\Enums`, and the exceptions are the public API and follow semantic versioning. Anything
+`UnitValues\Enums`, and the exceptions are the public API and follow semantic versioning. Until
+1.0.0, a minor release such as 0.2.0 can change the public API; patch releases won't. Anything
 marked `@internal` can change in any release.
 
 ## Testing
