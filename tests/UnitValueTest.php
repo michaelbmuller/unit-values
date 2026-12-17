@@ -93,6 +93,9 @@ class UnitValueTest extends TestCase
             'empty fraction' => ['', null, 'fraction'],
             'blank fraction' => ['  ', null, 'fraction'],
             'dash fraction' => ['-', null, 'fraction'],
+            'non-breaking space fraction' => ["\u{A0}", null, 'fraction'],
+            'lowercase liter' => ['g/l', null, 'g/L'],
+            'lowercase milliliter' => ['ml/g', null, 'cm³/g'],
         ];
     }
 
@@ -191,11 +194,23 @@ class UnitValueTest extends TestCase
         new UnitValue(1.0, $unit);
     }
 
-    public function test_it_suggests_a_unit_that_differs_only_in_case(): void
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function caseHints(): array
     {
-        $this->expectExceptionMessage('Unknown unit "kpa". Unit symbols are case-sensitive; the supported unit "kPa" differs only in case.');
+        return [
+            'symbol' => ['kpa', 'Unknown unit "kpa". Unit symbols are case-sensitive; "kPa" differs only in case.'],
+            'alias' => ['AT', 'Unknown unit "AT". Unit symbols are case-sensitive; "at" differs only in case.'],
+        ];
+    }
 
-        new UnitValue(1.0, 'kpa');
+    #[DataProvider('caseHints')]
+    public function test_it_names_a_symbol_or_alias_that_differs_only_in_case(string $unit, string $message): void
+    {
+        $this->expectExceptionMessage($message);
+
+        new UnitValue(1.0, $unit);
     }
 
     /**
@@ -276,6 +291,7 @@ class UnitValueTest extends TestCase
             'asterisk' => ['*'],
             'parentheses' => ['()'],
             'double dash' => ['--'],
+            'NUL byte' => ["\0"],
         ];
     }
 
@@ -305,6 +321,13 @@ class UnitValueTest extends TestCase
         $this->expectException(InvalidValueException::class);
 
         (new UnitValue(1e308, 'GPa'))->toStandard();
+    }
+
+    public function test_it_explains_a_conversion_that_overflows_in_the_new_unit(): void
+    {
+        $this->expectExceptionMessage('is too large to express in Pa.');
+
+        (new UnitValue(1e308, 'MPa'))->to('Pa');
     }
 
     public function test_it_stores_negative_zero_as_zero(): void

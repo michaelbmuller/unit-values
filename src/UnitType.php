@@ -11,6 +11,8 @@ use UnitValues\Enums\SpecificHeatCapacityUnit;
 use UnitValues\Enums\SpecificVolumeUnit;
 use UnitValues\Enums\SpeedUnit;
 use UnitValues\Enums\TemperatureUnit;
+use UnitValues\Exceptions\UnitTypeMismatchException;
+use UnitValues\Exceptions\UnknownUnitException;
 
 /**
  * The kinds of quantity a unit can measure, covering every IAPWS-IF97 input and result.
@@ -77,6 +79,9 @@ enum UnitType: string
 
     /**
      * The enum case of this type's unit with the given symbol, matched as Units::find() does.
+     *
+     * @throws UnknownUnitException when no unit has the symbol
+     * @throws UnitTypeMismatchException when the symbol is not a unit of this type
      */
     public function measurementUnit(string $symbol): MeasurementUnit
     {

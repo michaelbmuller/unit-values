@@ -10,7 +10,7 @@ use UnitValues\Exceptions\UnknownUnitException;
  * The registry of supported units. Conversion factors are exact by definition or taken from
  * NIST Special Publication 811 (2008), Appendix B.
  *
- * Unit symbols are matched ignoring spaces, parentheses, and the separators · * . - so that
+ * Unit symbols are matched ignoring whitespace, parentheses, and the separators · ⋅ • * . - so that
  * "kJ/(kg·K)", "kJ/kg K", and "kJ/kg-K" are the same unit; "3" or "^3" after a letter means "³",
  * "2" or "^2" means "²", and "º" means "°". An empty or blank symbol, or "-", means a fraction;
  * other symbols made only of separators, and symbols that are not valid UTF-8, are unknown.
@@ -75,15 +75,15 @@ final class Units
         ],
         'specific_volume' => [
             ['m³/kg', 'cubic meter per kilogram', 1.0, 0.0, []],
-            ['L/kg', 'liter per kilogram', 1e-3, 0.0, ['dm³/kg']],
-            ['cm³/g', 'cubic centimeter per gram', 1e-3, 0.0, ['mL/g']],
+            ['L/kg', 'liter per kilogram', 1e-3, 0.0, ['l/kg', 'dm³/kg']],
+            ['cm³/g', 'cubic centimeter per gram', 1e-3, 0.0, ['mL/g', 'ml/g']],
             ['ft³/lb', 'cubic foot per pound', self::CUBIC_FOOT / self::POUND, 0.0, []],
         ],
         'density' => [
             ['kg/m³', 'kilogram per cubic meter', 1.0, 0.0, []],
-            ['g/cm³', 'gram per cubic centimeter', 1e3, 0.0, ['g/mL']],
-            ['g/L', 'gram per liter', 1.0, 0.0, []],
-            ['kg/L', 'kilogram per liter', 1e3, 0.0, ['kg/dm³']],
+            ['g/cm³', 'gram per cubic centimeter', 1e3, 0.0, ['g/mL', 'g/ml']],
+            ['g/L', 'gram per liter', 1.0, 0.0, ['g/l']],
+            ['kg/L', 'kilogram per liter', 1e3, 0.0, ['kg/l', 'kg/dm³']],
             ['lb/ft³', 'pound per cubic foot', self::POUND / self::CUBIC_FOOT, 0.0, []],
             ['lb/gal', 'pound per US gallon', self::POUND / self::US_GALLON, 0.0, []],
         ],
@@ -126,7 +126,7 @@ final class Units
     /** @var array<string, list<Unit>>|null units by normalized symbol */
     private static ?array $bySymbol = null;
 
-    /** @var array<string, list<Unit>>|null units by lowercase normalized symbol, for suggestions */
+    /** @var array<string, list<string>>|null symbols and aliases by lowercase normalized form, for suggestions */
     private static ?array $byLowercaseSymbol = null;
 
     /**
@@ -147,7 +147,7 @@ final class Units
 
         if ($candidates === []) {
             $variants = self::caseVariants($symbol);
-            $hint = $variants === [] ? '' : ' Unit symbols are case-sensitive; the supported unit '.implode(' and ', array_map(self::quote(...), $variants)).' differs only in case.';
+            $hint = $variants === [] ? '' : ' Unit symbols are case-sensitive; '.implode(' and ', array_map(self::quote(...), $variants)).(count($variants) > 1 ? ' differ' : ' differs').' only in case.';
 
             throw new UnknownUnitException('Unknown unit '.self::quote($symbol).'.'.$hint);
         }
@@ -203,7 +203,7 @@ final class Units
             return [];
         }
 
-        if (in_array(trim($symbol), ['', '-'], true)) {
+        if (in_array(preg_replace('/\s/u', '', $symbol), ['', '-'], true)) {
             return [self::find(UnitType::Fraction->standardUnit(), UnitType::Fraction)];
         }
 
@@ -222,7 +222,7 @@ final class Units
     }
 
     /**
-     * The canonical symbols of units written like the given symbol apart from case.
+     * The symbols and aliases written like the given symbol apart from case.
      *
      * @return list<string>
      */
@@ -233,9 +233,8 @@ final class Units
         }
 
         self::buildIndex();
-        $matches = self::$byLowercaseSymbol[strtolower(self::normalize($symbol))] ?? [];
 
-        return array_values(array_unique(array_map(fn (Unit $unit): string => $unit->symbol, $matches)));
+        return array_values(array_unique(self::$byLowercaseSymbol[strtolower(self::normalize($symbol))] ?? []));
     }
 
     private static function buildIndex(): void
@@ -248,11 +247,15 @@ final class Units
         self::$byLowercaseSymbol = [];
 
         foreach (self::all() as $unit) {
-            $keys = array_unique(array_map(self::normalize(...), [$unit->symbol, ...$unit->aliases]));
+            $keys = [];
 
-            foreach ($keys as $key) {
+            foreach ([$unit->symbol, ...$unit->aliases] as $form) {
+                $keys[self::normalize($form)] = $form;
+            }
+
+            foreach ($keys as $key => $form) {
                 self::$bySymbol[$key][] = $unit;
-                self::$byLowercaseSymbol[strtolower($key)][] = $unit;
+                self::$byLowercaseSymbol[strtolower($key)][] = $form;
             }
         }
     }

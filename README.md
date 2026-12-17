@@ -44,11 +44,11 @@ UnitValue::fromArray(['value' => '25', 'unit' => 'degC']);
 ```
 
 A `UnitValue` holds the entered value, the unit's canonical symbol, and its `UnitType`. Unit
-symbols are matched ignoring spaces, parentheses, and the separators `· * . -`, so `kJ/kg K`
-and `kJ/(kg*K)` both mean `kJ/(kg·K)`, and `m3/kg` means `m³/kg`. Matching is case-sensitive, as
-SI unit symbols are: `mPa` (millipascal) is not `MPa`, and `kpa` or `PSIA` are unknown units. The
-exception message names a supported unit that differs only in case, without using it. An empty
-or blank unit, or `-`, means a fraction.
+symbols are matched ignoring whitespace, parentheses, and the separators `· ⋅ • * . -`, so
+`kJ/kg K` and `kJ/(kg*K)` both mean `kJ/(kg·K)`, and `m3/kg` means `m³/kg`. Matching is
+case-sensitive, as SI unit symbols are: `mPa` (millipascal) is not `MPa`, and `kpa` or `PSIA` are
+unknown units. The exception message names a symbol or alias that differs only in case, without
+using it. An empty or blank unit, or `-`, means a fraction.
 
 Values must be finite numbers, and a conversion that overflows throws. `UnitValue::fromArray()`
 accepts untrusted input, such as decoded JSON or a form, and checks that it has a numeric `value`,
@@ -76,6 +76,17 @@ Every exception extends `UnitValues\Exceptions\UnitException`, itself an
 | Specific heat capacity | kJ/(kg·K) | J/(kg·K), Btu/(lb·°F), kcal/(kg·K), cal/(g·K) |
 | Speed | m/s | km/h, ft/s, mph, kn |
 | Fraction | fraction | % |
+
+Besides the symbols in the table, these aliases are accepted:
+
+- Pressure: `bara` (bar), `psi` and `lbf/in²` (psia), `at` (kgf/cm²).
+- Temperature: `C`, `degC`, and `℃` (°C); `F`, `degF`, and `℉` (°F); `R` and `degR` (°R).
+- Specific volume: `l/kg` and `dm³/kg` (L/kg), `mL/g` and `ml/g` (cm³/g).
+- Density: `g/mL` and `g/ml` (g/cm³), `g/l` (g/L), `kg/l` and `kg/dm³` (kg/L).
+- Specific entropy and specific heat capacity: `kJ/(kg·°C)`, `J/(kg·°C)`, `kcal/(kg·°C)`, and
+  `cal/(g·°C)` for their kelvin forms; `Btu/(lb·°R)`, `Btu/(lb·F)`, and `Btu/(lb·R)` (Btu/(lb·°F)).
+- Speed: `kph` (km/h), `fps` (ft/s), `kt` (kn).
+- Fraction: `percent` (%).
 
 Gauge pressures (psig, barg) are relative to one standard atmosphere, 101.325 kPa. Btu and
 calories are International Table units.

@@ -46,12 +46,21 @@ final readonly class UnitValue implements \JsonSerializable, \Stringable
     /**
      * Create a value from a value in the standard unit of the type, expressed in the given
      * unit or else the standard unit.
+     *
+     * @throws InvalidValueException when the value is not finite or overflows in the unit
+     * @throws UnknownUnitException when no unit has the symbol
+     * @throws UnitTypeMismatchException when the unit is not of the given type
      */
     public static function fromStandard(float $standardValue, UnitType $type, string|MeasurementUnit|null $unit = null): self
     {
         $definition = Units::find($unit ?? $type->standardUnit(), $type);
+        $value = $definition->fromStandard($standardValue);
 
-        return new self($definition->fromStandard($standardValue), $definition->symbol, $type);
+        if (is_finite($standardValue) && ! is_finite($value)) {
+            throw new InvalidValueException("{$standardValue} {$type->standardUnit()} is too large to express in {$definition->symbol}.");
+        }
+
+        return new self($value, $definition->symbol, $type);
     }
 
     /**
@@ -108,6 +117,10 @@ final readonly class UnitValue implements \JsonSerializable, \Stringable
 
     /**
      * The same quantity in another unit of the same type.
+     *
+     * @throws InvalidValueException when the value overflows in the standard unit or the new unit
+     * @throws UnknownUnitException when no unit has the symbol
+     * @throws UnitTypeMismatchException when the unit is not of this value's type
      */
     public function to(string|MeasurementUnit $unit): self
     {
@@ -116,6 +129,8 @@ final readonly class UnitValue implements \JsonSerializable, \Stringable
 
     /**
      * The same quantity in the standard unit of its type.
+     *
+     * @throws InvalidValueException when the value overflows in the standard unit
      */
     public function toStandardUnit(): self
     {
@@ -147,6 +162,11 @@ final readonly class UnitValue implements \JsonSerializable, \Stringable
         return $this->type->unitEnum()::from($this->unit);
     }
 
+    /**
+     * The value and unit for display. Without a number of decimals, the value uses PHP's float to
+     * string conversion, which rounds to the "precision" ini setting (14 significant digits by
+     * default) and may use exponent notation.
+     */
     public function format(?int $decimals = null): string
     {
         $value = $decimals === null ? (string) $this->value : number_format($this->value, $decimals, '.', '');

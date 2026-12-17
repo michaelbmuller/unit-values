@@ -11,6 +11,9 @@ use UnitValues\Enums\SpecificHeatCapacityUnit;
 use UnitValues\Enums\SpecificVolumeUnit;
 use UnitValues\Enums\SpeedUnit;
 use UnitValues\Enums\TemperatureUnit;
+use UnitValues\Exceptions\InvalidValueException;
+use UnitValues\Exceptions\UnitTypeMismatchException;
+use UnitValues\Exceptions\UnknownUnitException;
 
 /**
  * The unit chosen for each unit type, used to present results in a user's units.
@@ -61,6 +64,9 @@ final readonly class UnitSystem
     /**
      * A unit system with a chosen unit for each type, by enum case or symbol; types left out
      * use their standard metric unit.
+     *
+     * @throws UnknownUnitException when no unit has a given symbol
+     * @throws UnitTypeMismatchException when a given symbol is not a unit of its type
      */
     public static function custom(
         PressureUnit|string $pressure = PressureUnit::Megapascal,
@@ -94,6 +100,9 @@ final readonly class UnitSystem
 
     /**
      * A copy using the given unit for a unit type.
+     *
+     * @throws UnknownUnitException when no unit has the symbol
+     * @throws UnitTypeMismatchException when the unit is not of the given type
      */
     public function with(UnitType $type, MeasurementUnit|string $unit): self
     {
@@ -129,6 +138,8 @@ final readonly class UnitSystem
 
     /**
      * Express a value in the standard unit of a type as a value in this system's unit.
+     *
+     * @throws InvalidValueException when the value is not finite or overflows in the unit
      */
     public function fromStandard(float $standardValue, UnitType $type): UnitValue
     {
